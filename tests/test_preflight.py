@@ -192,6 +192,30 @@ class PreflightTests(unittest.TestCase):
         _, report = run(self.env.repo, self.env.skills)
         self.assertNotIn("tok3n", json.dumps(report))
 
+    def test_verdict_followed_by_a_crash_is_an_error(self):
+        self.env.stub("leakscan", "scripts/scan.py", "print('LEAKSCAN: CLEAN high=0 medium=0 low=0'); sys.exit(1)")
+        code, report = run(self.env.repo, self.env.skills)
+        self.assertEqual(step(report, "leakscan")["status"], "ERROR")
+        self.assertEqual(code, 2)
+
+    def test_skipping_leakscan_blocks(self):
+        code, report = run(self.env.repo, self.env.skills, "--skip", "leakscan")
+        self.assertEqual(step(report, "leakscan")["counts_as"], "BLOCK")
+        self.assertEqual(code, 2)
+
+    def test_license_and_readme_directories_do_not_count(self):
+        os.remove(os.path.join(self.env.repo, "LICENSE"))
+        os.makedirs(os.path.join(self.env.repo, "LICENSE"))
+        code, report = run(self.env.repo, self.env.skills)
+        self.assertEqual(check(report, "license")[0]["severity"], "BLOCK")
+        self.assertEqual(code, 2)
+
+    def test_lgpl_and_agpl_are_not_reported_as_gpl(self):
+        self.env.write("LICENSE", "GNU LESSER GENERAL PUBLIC LICENSE\nVersion 3\n... version 3 of the GNU General Public License\n"
+                                  "GNU GENERAL PUBLIC LICENSE Version 3\n")
+        _, report = run(self.env.repo, self.env.skills)
+        self.assertIn("LGPL", check(report, "license")[0]["detail"])
+
     def test_skip_marks_step_as_warn(self):
         code, report = run(self.env.repo, self.env.skills, "--skip", "readmegen")
         self.assertEqual(step(report, "readmegen")["status"], "SKIPPED")

@@ -32,10 +32,10 @@ README_NAMES = ("README.md", "README.rst", "README.txt", "README")
 LICENSE_TYPES = [
     ("MIT", r"Permission is hereby granted, free of charge"),
     ("Apache-2.0", r"Apache License,?\s+Version 2\.0"),
-    ("GPL-3.0", r"GNU GENERAL PUBLIC LICENSE\s+Version 3"),
-    ("GPL-2.0", r"GNU GENERAL PUBLIC LICENSE\s+Version 2"),
     ("AGPL-3.0", r"GNU AFFERO GENERAL PUBLIC LICENSE"),
     ("LGPL", r"GNU LESSER GENERAL PUBLIC LICENSE"),
+    ("GPL-3.0", r"GNU GENERAL PUBLIC LICENSE\s+Version 3"),
+    ("GPL-2.0", r"GNU GENERAL PUBLIC LICENSE\s+Version 2"),
     ("MPL-2.0", r"Mozilla Public License,?\s+(?:Version|v\.?)\s*2\.0"),
     ("BSD", r"Redistribution and use in source and binary forms"),
     ("Unlicense", r"This is free and unencumbered software released into the public domain"),
@@ -114,6 +114,10 @@ def run_step(name, rel_script, extra, prefix, missing_severity, repo, dirs, owne
         return {"step": name, "status": "ERROR", "counts_as": "BLOCK", "line": "", "detail": reason,
                 "script": script}
     verdict, line = parsed
+    if code != RANK[verdict]:
+        # Sub-skills exit 0/1/2 for CLEAN/WARN/BLOCK; a mismatch means it failed after printing
+        return {"step": name, "status": "ERROR", "counts_as": "BLOCK", "line": line,
+                "detail": "exit code {} does not match verdict {}".format(code, verdict), "script": script}
     return {"step": name, "status": verdict, "counts_as": verdict, "line": line, "detail": "",
             "script": script, "output": out[-6000:]}
 
@@ -132,7 +136,7 @@ def base_checks(repo):
         checks.append({"severity": severity, "check": check, "detail": detail})
 
     files = set(os.listdir(repo))
-    lic = next((n for n in LICENSE_NAMES if n in files), None)
+    lic = next((n for n in LICENSE_NAMES if os.path.isfile(os.path.join(repo, n))), None)
     if lic is None:
         add("BLOCK", "license", "no LICENSE file; without one nobody may legally reuse the code")
     else:
@@ -143,7 +147,7 @@ def base_checks(repo):
         else:
             add("WARN", "license", "{} exists but the license type was not recognised".format(lic))
 
-    readme = next((n for n in README_NAMES if n in files), None)
+    readme = next((n for n in README_NAMES if os.path.isfile(os.path.join(repo, n))), None)
     if readme is None:
         add("BLOCK", "readme", "no README")
     elif os.path.getsize(os.path.join(repo, readme)) < 200:
@@ -245,7 +249,7 @@ def main(argv=None):
     steps = []
     for name, rel, extra, prefix, missing in STEPS:
         if name in skip:
-            steps.append({"step": name, "status": "SKIPPED", "counts_as": "WARN", "line": "", "detail": "skipped by --skip"})
+            steps.append({"step": name, "status": "SKIPPED", "counts_as": missing, "line": "", "detail": "skipped by --skip"})
             continue
         steps.append(run_step(name, rel, extra, prefix, missing, repo, dirs, args.owner))
     checks = base_checks(repo)
