@@ -78,6 +78,12 @@ python3 ~/.claude/skills/preflight/scripts/preflight.py . --skip readmegen
 python3 ~/.claude/skills/preflight/scripts/preflight.py . --skills-dir ~/dev --only-skills-dir
 ```
 
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PREFLIGHT_SKILLS_DIR` | not set | An extra folder to search for the sub-skills, checked after `--skills-dir` and before `<repo>/.claude/skills`, `~/.claude/skills` and the folder next to `preflight` |
+
 Exit codes: `0` clean, `1` warn, `2` block, `3` error. The last line is
 `PREFLIGHT-AUTO: <verdict> ...`, the preliminary result before the agent's triage,
 code review and tests.
